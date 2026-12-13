@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>均差核验单 — 整数刻度均数 GRIM 与标准差 GRIMMER 算术核验</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --surface-2: #f1f0ea;
+    --ink: #1a1f2e;
+    --muted: #586074;
+    --line: #d8d6ce;
+    --indigo: #293264;
+    --indigo-soft: #ebedf7;
+    --safe: #1c6b48;
+    --safe-bg: #e6f4ed;
+    --warn: #945c0c;
+    --warn-bg: #fdf2dc;
+    --danger: #a61e2a;
+    --danger-bg: #fcebed;
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 15px; line-height: 1.55;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+
+  header.head {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 12px; padding-bottom: 14px; border-bottom: 2px solid var(--indigo); margin-bottom: 14px;
+  }
+  .head h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: var(--indigo); }
+  .head .sub { margin: 5px 0 0; color: var(--muted); font-size: 14px; max-width: 680px; }
+  .fict-tag {
+    font-size: 12px; color: var(--indigo); background: var(--indigo-soft);
+    border: 1px solid #c5cae4; padding: 4px 10px; border-radius: 6px; font-weight: 700; white-space: nowrap;
+  }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+  .presets span { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .preset-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 6px; padding: 5px 10px; font-size: 12.5px; cursor: pointer;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .preset-btn:hover { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+
+  .error-banner {
+    display: none; background: var(--danger-bg); border: 1.5px solid #e7b0b6;
+    color: var(--danger); border-radius: 8px; padding: 11px 14px; margin-bottom: 14px; font-size: 14px;
+  }
+  .error-banner.show { display: block; }
+  .error-banner ul { margin: 6px 0 0 18px; padding: 0; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 15px 17px; margin-bottom: 16px; min-width: 0; max-width: 100%;
+    box-shadow: 0 2px 8px rgba(26, 31, 46, 0.04);
+  }
+  .card h2 {
+    margin: 0 0 10px; font-size: 15.5px; font-weight: 800; color: var(--indigo);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .card h2 .hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+  /* Summary Ribbon + Global Controls */
+  .verdict-row {
+    padding: 10px 14px; border-radius: 8px; font-weight: 700; font-size: 14.5px;
+    margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .verdict-row.danger { background: var(--danger-bg); color: var(--danger); }
+  .verdict-row.warn { background: var(--warn-bg); color: var(--warn); }
+  .verdict-row.safe { background: var(--safe-bg); color: var(--safe); }
+  .count-pills { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--mono); font-size: 12px; }
+  .cp { padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.85); color: var(--ink); font-weight: 700; }
+
+  .global-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    padding-top: 10px; border-top: 1px dashed var(--line);
+  }
+  .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .field label { font-size: 11.5px; font-weight: 600; color: var(--ink); }
+  .field input, .field select {
+    width: 100%; min-width: 0; padding: 6px 7px; font-size: 13.5px;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink);
+    font-family: var(--mono);
+  }
+  .field select { font-family: var(--sans); }
+
+  /* Interactive Audit Checklist */
+  .audit-list { display: flex; flex-direction: column; gap: 9px; }
+  .audit-row {
+    border: 1.5px solid var(--line); border-radius: 9px; padding: 10px 11px;
+    background: var(--surface-2); transition: border-color .15s, background .15s;
+  }
+  .audit-row.selected { border-color: var(--indigo); background: #f6f7fc; }
+  .audit-inputs {
+    display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.6fr) minmax(0, 0.55fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto auto;
+    gap: 7px; align-items: end;
+  }
+  .audit-inputs .field label { font-size: 10.5px; color: var(--muted); }
+  .audit-inputs .field input { padding: 5px 6px; font-size: 13px; }
+  .audit-inputs .field input.row-lbl { font-family: var(--sans); }
+  .audit-diag {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-top: 7px; padding-top: 6px; border-top: 1px dotted #d3d1c9; font-size: 12.5px;
+  }
+  .audit-diag .diag-text { color: var(--muted); flex: 1; min-width: 180px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  }
+  .badge.safe { background: var(--safe-bg); color: var(--safe); }
+  .badge.danger { background: var(--danger-bg); color: var(--danger); }
+  .badge.muted { background: #e5e7eb; color: #4b5563; }
+
+  /* Lower Split: Microscope + Actions */
+  .lower-grid {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px;
+    align-items: start;
+  }
+  .svg-frame {
+    background: #fbfaf7; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 10px;
+  }
+  .svg-frame svg { width: 100%; height: auto; display: block; }
+  .micro-box {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; font-size: 12.5px; color: var(--muted);
+  }
+  .micro-box strong { color: var(--ink); }
+  .micro-lines { margin: 5px 0 0 16px; padding: 0; }
+  .micro-lines li { margin-bottom: 3px; }
+
+  .undo-bar {
+    display: none; background: var(--indigo-soft); border: 1px solid #bbc2e3;
+    border-radius: 7px; padding: 8px 10px; margin-bottom: 10px; font-size: 13px;
+    align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .undo-bar.show { display: flex; flex-wrap: wrap; }
+  .sug-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+  .sug-item {
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface-2);
+  }
+  .sug-item h4 { margin: 0 0 4px; font-size: 13.5px; }
+  .sug-item p { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
+
+  .btn-bar { display: flex; flex-wrap: wrap; gap: 7px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 6px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); }
+  .btn.primary { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+  .btn.primary:hover:not(:disabled) { background: #1e254c; }
+  .btn.sm { padding: 4px 8px; font-size: 11.5px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .status-msg { font-size: 12px; color: var(--muted); margin-top: 7px; }
+
+  .boundary-list { margin: 6px 0 0 18px; padding: 0; font-size: 13px; color: var(--muted); line-height: 1.65; }
+  .boundary-list li { margin-bottom: 4px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+  @media (max-width: 900px) {
+    .global-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lower-grid { grid-template-columns: minmax(0, 1fr); }
+    .audit-inputs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .audit-inputs .field:first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 14px 12px 36px; }
+    .head h1 { font-size: 22px; }
+    .card { padding: 13px 12px; }
+    .audit-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .audit-inputs .field:first-child { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1>均差核验单</h1>
+      <p class="sub">给论文、问卷或实验汇总表里的「样本量 N、均数 M、标准差 SD」做离散算术体检：用精确有理数跑 GRIM 均数颗粒度检验与 GRIMMER 标准差奇偶检验，秒查哪一行在整数刻度下算术不可达。</p>
+    </div>
+    <span class="fict-tag">默认数据为虚构示例 · 仅作算术可行性筛查</span>
+  </header>
+
+  <div class="presets" id="presetBar" aria-label="快捷虚构检验单">
+    <span>试看案例：</span>
+  </div>
+
+  <div class="error-banner" id="errorBanner" role="alert">
+    <strong>输入越界或格式有误，已暂停核验：</strong>
+    <ul id="errorList"></ul>
+  </div>
+
+  <!-- Stage 1: Summary Ribbon + Global Settings -->
+  <section class="card" aria-label="核验总评与量表口径">
+    <div class="verdict-row" id="verdictRow">
+      <span id="verdictTitle">计算中…</span>
+      <div class="count-pills" id="countPills"></div>
+    </div>
+    <div class="global-grid">
+      <div class="field">
+        <label for="inpMin">量表整数下界</label>
+        <input id="inpMin" type="number" min="-100" max="1000" step="1">
+      </div>
+      <div class="field">
+        <label for="inpMax">量表整数上界</label>
+        <input id="inpMax" type="number" min="-100" max="1000" step="1">
+      </div>
+      <div class="field">
+        <label for="inpSdType">标准差分母口径</label>
+        <select id="inpSdType">
+          <option value="sample">样本标准差（除以 N−1）</option>
+          <option value="population">总体标准差（除以 N）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="inpRound">舍入口径</label>
+        <select id="inpRound">
+          <option value="either">宽松（四舍五入或偶入任一命中）</option>
+          <option value="half_up">严格四舍五入（0.5 进位）</option>
+          <option value="half_even">严格银行家舍入（四舍六入五成双）</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stage 2: Interactive Batch Audit Checklist -->
+  <section class="card" aria-label="汇总条目逐行核验清单">
+    <h2>
+      <span>逐行均差核验清单（1–8 行）</span>
+      <span>
+        <span class="hint" style="margin-right:8px;">点「查看网格」在下方面板展开精确刻度</span>
+        <button type="button" class="btn sm" id="btnAddRow">+ 添加一行</button>
+      </span>
+    </h2>
+    <div class="audit-list" id="auditList"></div>
+  </section>
+
+  <!-- Stage 3: Lower Split: Row Microscope + Suggestions & Exports -->
+  <div class="lower-grid">
+    <section class="card" aria-label="单行颗粒度放大镜">
+      <h2><span id="microTitle">单行颗粒度放大镜</span><span class="hint" id="microSub">GRIM 均数邻域网格</span></h2>
+      <div class="svg-frame">
+        <svg id="gridSvg" viewBox="0 0 540 165" role="img" aria-label="报告均数与相邻整数总和网格点对照尺"></svg>
+      </div>
+      <div class="micro-box" id="microBox"></div>
+    </section>
+
+    <section class="card" aria-label="排查改法与导出">
+      <h2><span>怎么排查报错行？</span><span class="hint">点击「试改」验证修正后是否通过，可撤销</span></h2>
+      <div class="undo-bar" id="undoBar">
+        <span id="undoText">已试改条目</span>
+        <button class="btn" id="btnUndo" type="button">撤销上次试改</button>
+      </div>
+      <div class="sug-list" id="sugList"></div>
+
+      <div class="btn-bar">
+        <button class="btn" id="btnReset" type="button">恢复默认</button>
+        <button class="btn" id="btnImportJson" type="button">导入 JSON</button>
+        <input id="fileImport" type="file" accept=".json,application/json" class="sr-only">
+        <button class="btn" id="btnCsv" type="button">导出 CSV</button>
+        <button class="btn" id="btnMd" type="button">导出 Markdown</button>
+        <button class="btn" id="btnJson" type="button">导出 JSON</button>
+        <button class="btn primary" id="btnPng" type="button">下载核验单 PNG</button>
+      </div>
+      <div class="status-msg" id="statusMsg"></div>
+    </section>
+  </div>
+
+  <section class="card" aria-label="方法口径与非指控边界">
+    <h2><span>方法口径与边界声明</span></h2>
+    <ul class="boundary-list">
+      <li><strong>GRIM（均数颗粒度检验）</strong>：若原始数据为整数（或 <code>items</code> 题整数平均），有效分母 <code>D = N × 题数</code>，均数必为 <code>S / D</code>；当 <code>D &lt; 10^小数位</code> 时，本工具用 BigInt 有理数精确核对是否存在整数 <code>S</code> 舍入后等于报告均数，彻底避免浮点误差。</li>
+      <li><strong>GRIMMER（标准差离散方差检验）</strong>：对单题整数（<code>items=1, N≤100</code>），除上下界外还必须满足数论奇偶恒等式 <code>Σx² ≡ Σx (mod 2)</code>。只有同时满足奇偶、区间边界与平方根舍入区间的整数平方和 <code>Q</code> 才算算术可行。</li>
+      <li><strong>非指控与不适用边界</strong>：默认样例均为虚构数据；<strong>算术不通过不等于学术造假定论</strong>，也常见于剔除缺失值后忘记更新 N、排版笔误、加权均值或连续测量值（非整数刻度）；通过检验亦仅表示满足必要条件，不证明数据来源真实。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+/*__CORE_JS__*/
+</script>
+<script>
+/*__UI_JS__*/
+</script>
+</body>
+</html>

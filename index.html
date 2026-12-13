@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>均差核验单 — 整数刻度均数 GRIM 与标准差 GRIMMER 算术核验</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --surface-2: #f1f0ea;
+    --ink: #1a1f2e;
+    --muted: #586074;
+    --line: #d8d6ce;
+    --indigo: #293264;
+    --indigo-soft: #ebedf7;
+    --safe: #1c6b48;
+    --safe-bg: #e6f4ed;
+    --warn: #945c0c;
+    --warn-bg: #fdf2dc;
+    --danger: #a61e2a;
+    --danger-bg: #fcebed;
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 15px; line-height: 1.55;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+
+  header.head {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 12px; padding-bottom: 14px; border-bottom: 2px solid var(--indigo); margin-bottom: 14px;
+  }
+  .head h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: var(--indigo); }
+  .head .sub { margin: 5px 0 0; color: var(--muted); font-size: 14px; max-width: 680px; }
+  .fict-tag {
+    font-size: 12px; color: var(--indigo); background: var(--indigo-soft);
+    border: 1px solid #c5cae4; padding: 4px 10px; border-radius: 6px; font-weight: 700; white-space: nowrap;
+  }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+  .presets span { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .preset-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 6px; padding: 5px 10px; font-size: 12.5px; cursor: pointer;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .preset-btn:hover { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+
+  .error-banner {
+    display: none; background: var(--danger-bg); border: 1.5px solid #e7b0b6;
+    color: var(--danger); border-radius: 8px; padding: 11px 14px; margin-bottom: 14px; font-size: 14px;
+  }
+  .error-banner.show { display: block; }
+  .error-banner ul { margin: 6px 0 0 18px; padding: 0; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 15px 17px; margin-bottom: 16px; min-width: 0; max-width: 100%;
+    box-shadow: 0 2px 8px rgba(26, 31, 46, 0.04);
+  }
+  .card h2 {
+    margin: 0 0 10px; font-size: 15.5px; font-weight: 800; color: var(--indigo);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .card h2 .hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+  /* Summary Ribbon + Global Controls */
+  .verdict-row {
+    padding: 10px 14px; border-radius: 8px; font-weight: 700; font-size: 14.5px;
+    margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .verdict-row.danger { background: var(--danger-bg); color: var(--danger); }
+  .verdict-row.warn { background: var(--warn-bg); color: var(--warn); }
+  .verdict-row.safe { background: var(--safe-bg); color: var(--safe); }
+  .count-pills { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--mono); font-size: 12px; }
+  .cp { padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.85); color: var(--ink); font-weight: 700; }
+
+  .global-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    padding-top: 10px; border-top: 1px dashed var(--line);
+  }
+  .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .field label { font-size: 11.5px; font-weight: 600; color: var(--ink); }
+  .field input, .field select {
+    width: 100%; min-width: 0; padding: 6px 7px; font-size: 13.5px;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink);
+    font-family: var(--mono);
+  }
+  .field select { font-family: var(--sans); }
+
+  /* Interactive Audit Checklist */
+  .audit-list { display: flex; flex-direction: column; gap: 9px; }
+  .audit-row {
+    border: 1.5px solid var(--line); border-radius: 9px; padding: 10px 11px;
+    background: var(--surface-2); transition: border-color .15s, background .15s;
+  }
+  .audit-row.selected { border-color: var(--indigo); background: #f6f7fc; }
+  .audit-inputs {
+    display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.6fr) minmax(0, 0.55fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto auto;
+    gap: 7px; align-items: end;
+  }
+  .audit-inputs .field label { font-size: 10.5px; color: var(--muted); }
+  .audit-inputs .field input { padding: 5px 6px; font-size: 13px; }
+  .audit-inputs .field input.row-lbl { font-family: var(--sans); }
+  .audit-diag {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-top: 7px; padding-top: 6px; border-top: 1px dotted #d3d1c9; font-size: 12.5px;
+  }
+  .audit-diag .diag-text { color: var(--muted); flex: 1; min-width: 180px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  }
+  .badge.safe { background: var(--safe-bg); color: var(--safe); }
+  .badge.danger { background: var(--danger-bg); color: var(--danger); }
+  .badge.muted { background: #e5e7eb; color: #4b5563; }
+
+  /* Lower Split: Microscope + Actions */
+  .lower-grid {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px;
+    align-items: start;
+  }
+  .svg-frame {
+    background: #fbfaf7; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 10px;
+  }
+  .svg-frame svg { width: 100%; height: auto; display: block; }
+  .micro-box {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; font-size: 12.5px; color: var(--muted);
+  }
+  .micro-box strong { color: var(--ink); }
+  .micro-lines { margin: 5px 0 0 16px; padding: 0; }
+  .micro-lines li { margin-bottom: 3px; }
+
+  .undo-bar {
+    display: none; background: var(--indigo-soft); border: 1px solid #bbc2e3;
+    border-radius: 7px; padding: 8px 10px; margin-bottom: 10px; font-size: 13px;
+    align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .undo-bar.show { display: flex; flex-wrap: wrap; }
+  .sug-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+  .sug-item {
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface-2);
+  }
+  .sug-item h4 { margin: 0 0 4px; font-size: 13.5px; }
+  .sug-item p { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
+
+  .btn-bar { display: flex; flex-wrap: wrap; gap: 7px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 6px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); }
+  .btn.primary { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+  .btn.primary:hover:not(:disabled) { background: #1e254c; }
+  .btn.sm { padding: 4px 8px; font-size: 11.5px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .status-msg { font-size: 12px; color: var(--muted); margin-top: 7px; }
+
+  .boundary-list { margin: 6px 0 0 18px; padding: 0; font-size: 13px; color: var(--muted); line-height: 1.65; }
+  .boundary-list li { margin-bottom: 4px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+  @media (max-width: 900px) {
+    .global-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lower-grid { grid-template-columns: minmax(0, 1fr); }
+    .audit-inputs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .audit-inputs .field:first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 14px 12px 36px; }
+    .head h1 { font-size: 22px; }
+    .card { padding: 13px 12px; }
+    .audit-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .audit-inputs .field:first-child { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1>均差核验单</h1>
+      <p class="sub">给论文、问卷或实验汇总表里的「样本量 N、均数 M、标准差 SD」做离散算术体检：用精确有理数跑 GRIM 均数颗粒度检验与 GRIMMER 标准差奇偶检验，秒查哪一行在整数刻度下算术不可达。</p>
+    </div>
+    <span class="fict-tag">默认数据为虚构示例 · 仅作算术可行性筛查</span>
+  </header>
+
+  <div class="presets" id="presetBar" aria-label="快捷虚构检验单">
+    <span>试看案例：</span>
+  </div>
+
+  <div class="error-banner" id="errorBanner" role="alert">
+    <strong>输入越界或格式有误，已暂停核验：</strong>
+    <ul id="errorList"></ul>
+  </div>
+
+  <!-- Stage 1: Summary Ribbon + Global Settings -->
+  <section class="card" aria-label="核验总评与量表口径">
+    <div class="verdict-row" id="verdictRow">
+      <span id="verdictTitle">计算中…</span>
+      <div class="count-pills" id="countPills"></div>
+    </div>
+    <div class="global-grid">
+      <div class="field">
+        <label for="inpMin">量表整数下界</label>
+        <input id="inpMin" type="number" min="-100" max="1000" step="1">
+      </div>
+      <div class="field">
+        <label for="inpMax">量表整数上界</label>
+        <input id="inpMax" type="number" min="-100" max="1000" step="1">
+      </div>
+      <div class="field">
+        <label for="inpSdType">标准差分母口径</label>
+        <select id="inpSdType">
+          <option value="sample">样本标准差（除以 N−1）</option>
+          <option value="population">总体标准差（除以 N）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="inpRound">舍入口径</label>
+        <select id="inpRound">
+          <option value="either">宽松（四舍五入或偶入任一命中）</option>
+          <option value="half_up">严格四舍五入（0.5 进位）</option>
+          <option value="half_even">严格银行家舍入（四舍六入五成双）</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stage 2: Interactive Batch Audit Checklist -->
+  <section class="card" aria-label="汇总条目逐行核验清单">
+    <h2>
+      <span>逐行均差核验清单（1–8 行）</span>
+      <span>
+        <span class="hint" style="margin-right:8px;">点「查看网格」在下方面板展开精确刻度</span>
+        <button type="button" class="btn sm" id="btnAddRow">+ 添加一行</button>
+      </span>
+    </h2>
+    <div class="audit-list" id="auditList"></div>
+  </section>
+
+  <!-- Stage 3: Lower Split: Row Microscope + Suggestions & Exports -->
+  <div class="lower-grid">
+    <section class="card" aria-label="单行颗粒度放大镜">
+      <h2><span id="microTitle">单行颗粒度放大镜</span><span class="hint" id="microSub">GRIM 均数邻域网格</span></h2>
+      <div class="svg-frame">
+        <svg id="gridSvg" viewBox="0 0 540 165" role="img" aria-label="报告均数与相邻整数总和网格点对照尺"></svg>
+      </div>
+      <div class="micro-box" id="microBox"></div>
+    </section>
+
+    <section class="card" aria-label="排查改法与导出">
+      <h2><span>怎么排查报错行？</span><span class="hint">点击「试改」验证修正后是否通过，可撤销</span></h2>
+      <div class="undo-bar" id="undoBar">
+        <span id="undoText">已试改条目</span>
+        <button class="btn" id="btnUndo" type="button">撤销上次试改</button>
+      </div>
+      <div class="sug-list" id="sugList"></div>
+
+      <div class="btn-bar">
+        <button class="btn" id="btnReset" type="button">恢复默认</button>
+        <button class="btn" id="btnImportJson" type="button">导入 JSON</button>
+        <input id="fileImport" type="file" accept=".json,application/json" class="sr-only">
+        <button class="btn" id="btnCsv" type="button">导出 CSV</button>
+        <button class="btn" id="btnMd" type="button">导出 Markdown</button>
+        <button class="btn" id="btnJson" type="button">导出 JSON</button>
+        <button class="btn primary" id="btnPng" type="button">下载核验单 PNG</button>
+      </div>
+      <div class="status-msg" id="statusMsg"></div>
+    </section>
+  </div>
+
+  <section class="card" aria-label="方法口径与非指控边界">
+    <h2><span>方法口径与边界声明</span></h2>
+    <ul class="boundary-list">
+      <li><strong>GRIM（均数颗粒度检验）</strong>：若原始数据为整数（或 <code>items</code> 题整数平均），有效分母 <code>D = N × 题数</code>，均数必为 <code>S / D</code>；当 <code>D &lt; 10^小数位</code> 时，本工具用 BigInt 有理数精确核对是否存在整数 <code>S</code> 舍入后等于报告均数，彻底避免浮点误差。</li>
+      <li><strong>GRIMMER（标准差离散方差检验）</strong>：对单题整数（<code>items=1, N≤100</code>），除上下界外还必须满足数论奇偶恒等式 <code>Σx² ≡ Σx (mod 2)</code>。只有同时满足奇偶、区间边界与平方根舍入区间的整数平方和 <code>Q</code> 才算算术可行。</li>
+      <li><strong>非指控与不适用边界</strong>：默认样例均为虚构数据；<strong>算术不通过不等于学术造假定论</strong>，也常见于剔除缺失值后忘记更新 N、排版笔误、加权均值或连续测量值（非整数刻度）；通过检验亦仅表示满足必要条件，不证明数据来源真实。</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.AppCore = factory();
+  }
+}(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var DEFAULT_INPUT = {
+    sdType: 'sample',
+    rounding: 'either',
+    minVal: 1,
+    maxVal: 7,
+    rows: [
+      { label: '对照组满意度（正常）', n: 18, items: 1, meanStr: '4.28', sdStr: '1.13' },
+      { label: '实验组满意度（均数落空）', n: 18, items: 1, meanStr: '4.25', sdStr: '1.06' },
+      { label: '回访意愿（SD 落空）', n: 12, items: 1, meanStr: '3.50', sdStr: '1.15' },
+      { label: '大样本量表（过密不适用）', n: 120, items: 1, meanStr: '4.32', sdStr: '1.21' }
+    ]
+  };
+
+  var PRESETS = [
+    {
+      id: 'default_four',
+      label: '默认虚构示例（7点量表 · 4种典型情形）',
+      note: '虚构示例：同时展示全部通过、GRIM 均数落空、GRIMMER 方差落空与大样本过密不适用',
+      input: JSON.parse(JSON.stringify(DEFAULT_INPUT))
+    },
+    {
+      id: 'parity_trap',
+      label: '奇偶性陷阱示例（N=12 均3.50 · SD 1.13 撞奇偶）',
+      note: '虚构示例：Q=161 会算出 1.13，但因 S=42 为偶数，任何整数平方和必为偶数，故 1.13 算术不可达',
+      input: {
+        sdType: 'sample', rounding: 'either', minVal: 1, maxVal: 7,
+        rows: [
+          { label: '偶和奇方陷阱', n: 12, items: 1, meanStr: '3.50', sdStr: '1.13' },
+          { label: '最近合法 SD 下邻', n: 12, items: 1, meanStr: '3.50', sdStr: '1.09' },
+          { label: '最近合法 SD 上邻', n: 12, items: 1, meanStr: '3.50', sdStr: '1.17' }
+        ]
+      }
+    },
+    {
+      id: 'likert_5_multi_item',
+      label: '5点复合量表示例（3题平均 · 分母3N）',
+      note: '虚构示例：3 道 1–5 分题取均值，有效分母扩大为 3×N，均数步长变为 1/(3N)',
+      input: {
+        sdType: 'sample', rounding: 'either', minVal: 1, maxVal: 5,
+        rows: [
+          { label: '单题 N=15（落空）', n: 15, items: 1, meanStr: '3.50', sdStr: '' },
+          { label: '3题复合 N=15（合法）', n: 15, items: 3, meanStr: '3.49', sdStr: '' },
+          { label: '5点单题 SD 越界', n: 10, items: 1, meanStr: '4.50', sdStr: '1.90' }
+        ]
+      }
+    },
+    {
+      id: 'rounding_compare',
+      label: '舍入规则差异示例（4.25 在 N=16/20/24）',
+      note: '虚构示例：半入与银行家偶入在 .x5 精确中点处的差异对照',
+      input: {
+        sdType: 'sample', rounding: 'half_even', minVal: 1, maxVal: 7,
+        rows: [
+          { label: 'N=8 精确中点 3.125→3.12', n: 8, items: 1, meanStr: '3.12', sdStr: '0.83' },
+          { label: 'N=8 若四舍五入 3.125→3.13', n: 8, items: 1, meanStr: '3.13', sdStr: '0.83' },
+          { label: 'N=16 精确 4.25', n: 16, items: 1, meanStr: '4.25', sdStr: '1.00' }
+        ]
+      }
+    }
+  ];
+
+  function cloneInput(inp) {
+    return {
+      sdType: inp.sdType,
+      rounding: inp.rounding,
+      minVal: inp.minVal,
+      maxVal: inp.maxVal,
+      rows: (inp.rows || []).map(function (r) {
+        return {
+          label: String(r.label || ''),
+          n: r.n,
+          items: r.items,
+          meanStr: String(r.meanStr == null ? '' : r.meanStr),
+          sdStr: String(r.sdStr == null ? '' : r.sdStr)
+        };
+      })
+    };
+  }
+
+  function parseDecimalStr(str, allowNeg) {
+    var s = String(str == null ? '' : str).trim();
+    var re = allowNeg ? /^-?\d+(?:\.\d{1,4})?$/ : /^\d+(?:\.\d{1,4})?$/;
+    if (!re.test(s)) return null;
+    var neg = s.charAt(0) === '-';
+    var body = neg ? s.slice(1) : s;
+    var parts = body.split('.');
+    var intPart = parts[0];
+    var fracPart = parts[1] || '';
+    var dp = fracPart.length;
+    var scale = Math.pow(10, dp);
+    var bigScale = BigInt(scale);
+    var bigAbs = BigInt(intPart + fracPart);
+    var bigIntVal = neg ? -bigAbs : bigAbs;
+    return {
+      raw: s,
+      dp: dp,
+      scale: scale,
+      bigScale: bigScale,
+      bigIntVal: bigIntVal,
+      numVal: Number(s)
+    };
+  }
+
+  function formatBigScaled(bigVal, dp) {
+    var neg = bigVal < 0n;
+    var absStr = (neg ? -bigVal : bigVal).toString();
+    if (dp === 0) return (neg ? '-' : '') + absStr;
+    while (absStr.length <= dp) absStr = '0' + absStr;
+    var head = absStr.slice(0, absStr.length - dp);
+    var tail = absStr.slice(absStr.length - dp);
+    return (neg ? '-' : '') + head + '.' + tail;
+  }
+
+  // Exact BigInt rounding of rational (num / den) to dp decimal places (den > 0)
+  function roundRationalBig(num, den, dp, mode) {
+    var neg = num < 0n;
+    var absNum = neg ? -num : num;
+    var scale = BigInt(Math.pow(10, dp));
+    var scaled = absNum * scale;
+    var q = scaled / den;
+    var r = scaled % den;
+    var twiceR = r * 2n;
+    if (mode === 'half_up') {
+      if (twiceR >= den) q = q + 1n;
+    } else {
+      // half_even
+      if (twiceR > den) {
+        q = q + 1n;
+      } else if (twiceR === den && (q % 2n !== 0n)) {
+        q = q + 1n;
+      }
+    }
+    return neg ? -q : q;
+  }
+
+  function rationalMatchesTarget(num, den, parsed, rounding) {
+    if (rounding === 'either') {
+      return roundRationalBig(num, den, parsed.dp, 'half_up') === parsed.bigIntVal ||
+             roundRationalBig(num, den, parsed.dp, 'half_even') === parsed.bigIntVal;
+    }
+    return roundRationalBig(num, den, parsed.dp, rounding) === parsed.bigIntVal;
+  }
+
+  // Exact BigInt check: does sqrt(varNum / varDen) round to parsed (non-negative) under given rounding?
+  // varNum >= 0n, varDen > 0n
+  function sqrtRationalMatchesMode(varNum, varDen, parsed, mode) {
+    var t = parsed.bigIntVal; // >= 0n
+    var twoScale = 2n * parsed.bigScale;
+    var twoScaleSq = twoScale * twoScale;
+    var lhs = varNum * twoScaleSq;
+
+    // Upper bound U = (2t + 1) / (2 * scale)
+    var uNum = 2n * t + 1n;
+    var uRhs = varDen * uNum * uNum;
+    var upperInclusive = (mode === 'half_even') && (t % 2n === 0n);
+    var okUpper = upperInclusive ? (lhs <= uRhs) : (lhs < uRhs);
+    if (!okUpper) return false;
+
+    if (t === 0n) {
+      return lhs >= 0n;
+    }
+    // Lower bound L = (2t - 1) / (2 * scale)
+    var lNum = 2n * t - 1n;
+    var lRhs = varDen * lNum * lNum;
+    var lowerInclusive = (mode === 'half_up') || (t % 2n === 0n);
+    return lowerInclusive ? (lhs >= lRhs) : (lhs > lRhs);
+  }
+
+  function sqrtRationalMatchesTarget(varNum, varDen, parsed, rounding) {
+    if (varNum < 0n) return false;
+    if (rounding === 'either') {
+      return sqrtRationalMatchesMode(varNum, varDen, parsed, 'half_up') ||
+             sqrtRationalMatchesMode(varNum, varDen, parsed, 'half_even');
+    }
+    return sqrtRationalMatchesMode(varNum, varDen, parsed, rounding);
+  }
+
+  function validateInput(raw) {
+    if (!raw || typeof raw !== 'object') {
+      return { ok: false, errors: ['输入对象为空或格式不正确'] };
+    }
+    var errors = [];
+    if (raw.sdType !== 'sample' && raw.sdType !== 'population') {
+      errors.push('标准差口径必须是 sample (N−1) 或 population (N)');
+    }
+    if (raw.rounding !== 'half_up' && raw.rounding !== 'half_even' && raw.rounding !== 'either') {
+      errors.push('舍入口径必须是 half_up、half_even 或 either');
+    }
+    var minVal = Number(raw.minVal);
+    var maxVal = Number(raw.maxVal);
+    if (!Number.isInteger(minVal) || minVal < -100 || minVal > 1000) {
+      errors.push('量表下界须为 -100 到 1,000 的整数');
+    }
+    if (!Number.isInteger(maxVal) || maxVal < -100 || maxVal > 1000) {
+      errors.push('量表上界须为 -100 到 1,000 的整数');
+    }
+    if (Number.isInteger(minVal) && Number.isInteger(maxVal) && minVal >= maxVal) {
+      errors.push('量表上界必须严格大于下界');
+    }
+
+    if (!Array.isArray(raw.rows) || raw.rows.length < 1 || raw.rows.length > 8) {
+      errors.push('核验清单需包含 1 到 8 行条目');
+    } else {
+      raw.rows.forEach(function (r, idx) {
+        var prefix = '第 ' + (idx + 1) + ' 行：';
+        var label = String((r && r.label) || '').trim();
+        if (!label || label.length > 24) {
+          errors.push(prefix + '条目名称需为 1–24 字');
+        }
+        var n = Number(r && r.n);
+        if (!Number.isInteger(n) || n < 2 || n > 500) {
+          errors.push(prefix + '样本量 N 须为 2 到 500 的整数');
+        }
+        var items = Number(r && r.items);
+        if (!Number.isInteger(items) || items < 1 || items > 20) {
+          errors.push(prefix + '题项数须为 1 到 20 的整数');
+        }
+        var pm = parseDecimalStr(r && r.meanStr, true);
+        if (!pm) {
+          errors.push(prefix + '报告均数格式无效（需为数字，最多 4 位小数）');
+        }
+        var sdRaw = String((r && r.sdStr) == null ? '' : r.sdStr).trim();
+        if (sdRaw !== '') {
+          var ps = parseDecimalStr(sdRaw, false);
+          if (!ps) {
+            errors.push(prefix + '报告标准差格式无效（需为非负数字，最多 4 位小数，或留空）');
+          }
+        }
+      });
+    }
+
+    if (errors.length > 0) {
+      return { ok: false, errors: errors };
+    }
+    return {
+      ok: true,
+      errors: [],
+      input: {
+        sdType: raw.sdType,
+        rounding: raw.rounding,
+        minVal: minVal,
+        maxVal: maxVal,
+        rows: raw.rows.map(function (r) {
+          return {
+            label: String(r.label).trim(),
+            n: Number(r.n),
+            items: Number(r.items),
+            meanStr: String(r.meanStr).trim(),
+            sdStr: String(r.sdStr == null ? '' : r.sdStr).trim()
+          };
+        })
+      }
+    };
+  }
+
+  // Exact min & max sum of squares for n integers in [minVal, maxVal] with sum S
+  function sumSquaresBounds(n, S, minVal, maxVal) {
+    var q = Math.floor(S / n);
+    var r = S - q * n; // 0 <= r < n
+    var qMin = BigInt(r) * BigInt(q + 1) * BigInt(q + 1) + BigInt(n - r) * BigInt(q) * BigInt(q);
+
+    var span = maxVal - minVal;
+    var excess = S - n * minVal;
+    var kMax = Math.floor(excess / span);
+    var rem = excess - kMax * span;
+    var qMax;
+    if (rem === 0) {
+      qMax = BigInt(kMax) * BigInt(maxVal) * BigInt(maxVal) + BigInt(n - kMax) * BigInt(minVal) * BigInt(minVal);
+    } else {
+      var mid = minVal + rem;
+      qMax = BigInt(kMax) * BigInt(maxVal) * BigInt(maxVal) + BigInt(mid) * BigInt(mid) + BigInt(n - kMax - 1) * BigInt(minVal) * BigInt(minVal);
+    }
+    return { qMin: qMin, qMax: qMax };
+  }
+
+  function evaluateRow(row, globalCfg) {
+    var n = row.n;
+    var items = row.items;
+    var D = n * items;
+    var bigD = BigInt(D);
+    var pm = parseDecimalStr(row.meanStr, true);
+    var minVal = globalCfg.minVal;
+    var maxVal = globalCfg.maxVal;
+    var rounding = globalCfg.rounding;
+    var sdType = globalCfg.sdType;
+
+    // Check scale bounds first
+    var outOfRange = pm.numVal < minVal - 1e-9 || pm.numVal > maxVal + 1e-9;
+
+    // Granularity applicability: D < 10^dp
+    var grimApplicable = D < pm.scale;
+
+    // Enumerate candidate integer sums S near pm.numVal * D within [D*minVal, D*maxVal]
+    var sMinAllowed = D * minVal;
+    var sMaxAllowed = D * maxVal;
+    var centerS = Math.round(pm.numVal * D);
+    var scanMin = Math.max(sMinAllowed, centerS - 4);
+    var scanMax = Math.min(sMaxAllowed, centerS + 4);
+
+    var validSums = [];
+    var neighborGrid = [];
+    var nearestMeanStr = null;
+    var nearestMeanDist = Infinity;
+    var nearestSum = null;
+
+    if (!outOfRange) {
+      for (var s = scanMin; s <= scanMax; s++) {
+        var bigS = BigInt(s);
+        var exactMean = s / D;
+        var matched = rationalMatchesTarget(bigS, bigD, pm, rounding);
+        var dispRounded = formatBigScaled(roundRationalBig(bigS, bigD, pm.dp, rounding === 'half_even' ? 'half_even' : 'half_up'), pm.dp);
+        if (matched) validSums.push(s);
+        var dist = Math.abs(exactMean - pm.numVal);
+        if (dist < nearestMeanDist - 1e-12) {
+          nearestMeanDist = dist;
+          nearestMeanStr = dispRounded;
+          nearestSum = s;
+        }
+        if (Math.abs(s - centerS) <= 3) {
+          neighborGrid.push({
+            sum: s,
+            exactMean: exactMean,
+            roundedStr: dispRounded,
+            matched: matched
+          });
+        }
+      }
+    }
+
+    var grimStatus; // 'pass' | 'fail' | 'not_applicable' | 'out_of_range'
+    var grimReason;
+    if (outOfRange) {
+      grimStatus = 'out_of_range';
+      grimReason = '报告均数 ' + row.meanStr + ' 超出量表刻度 [' + minVal + ', ' + maxVal + ']';
+    } else if (!grimApplicable) {
+      grimStatus = validSums.length > 0 ? 'not_applicable' : 'fail';
+      grimReason = '有效分母 D=' + D + ' ≥ 10^' + pm.dp + '，相邻网格步长 ' + (1 / D).toFixed(4) + ' 小于显示精度，GRIM 不具判别力';
+    } else if (validSums.length > 0) {
+      grimStatus = 'pass';
+      grimReason = '命中合法整数和 S=' + validSums.join(' / ') + '（对应均数 ' + (validSums[0] / D).toFixed(4) + '）';
+    } else {
+      grimStatus = 'fail';
+      grimReason = '在分母 D=' + D + ' 下无任何整数总和能舍入到 ' + row.meanStr + '（最近可行均数 ' + nearestMeanStr + '，S=' + nearestSum + '）';
+    }
+
+    // Find nearest alternative sample size N where meanStr IS GRIM-valid (useful diagnostic!)
+    var suggestedN = null;
+    if (grimStatus === 'fail') {
+      for (var delta = 1; delta <= 10; delta++) {
+        var cands = [n - delta, n + delta];
+        for (var ci = 0; ci < cands.length; ci++) {
+          var cn = cands[ci];
+          if (cn < 2 || cn > 500) continue;
+          var cD = cn * items;
+          if (cD >= pm.scale) continue;
+          var cCenter = Math.round(pm.numVal * cD);
+          var hit = false;
+          for (var cs = Math.max(cD * minVal, cCenter - 2); cs <= Math.min(cD * maxVal, cCenter + 2); cs++) {
+            if (rationalMatchesTarget(BigInt(cs), BigInt(cD), pm, rounding)) { hit = true; break; }
+          }
+          if (hit) { suggestedN = cn; break; }
+        }
+        if (suggestedN !== null) break;
+      }
+    }
+
+    // GRIMMER SD verification
+    var ps = row.sdStr ? parseDecimalStr(row.sdStr, false) : null;
+    var grimmerStatus = 'skipped'; // 'skipped' | 'pass' | 'fail' | 'not_applicable' | 'out_of_range'
+    var grimmerReason = '未填写标准差，跳过 GRIMMER 检验';
+    var nearestSdStr = null;
+    var parityOnlyFail = false;
+    var grimmerDetail = null;
+
+    if (ps) {
+      if (outOfRange || grimStatus === 'fail') {
+        grimmerStatus = 'skipped';
+        grimmerReason = '均数未通过 GRIM，暂不做标准差 GRIMMER 检验';
+      } else if (items !== 1) {
+        grimmerStatus = 'not_applicable';
+        grimmerReason = '复合题项（items=' + items + '）的方差结构依赖逐题相关性，GRIMMER 仅适用单题整数刻度（items=1）';
+      } else if (n > 100 || ps.dp > 3) {
+        grimmerStatus = 'not_applicable';
+        grimmerReason = '样本量 N=' + n + ' 或小数位 ' + ps.dp + ' 超出快速离散方差筛查区（N≤100 且 ≤3 位小数）';
+      } else {
+        // Run exact BigInt GRIMMER across all validSums
+        var denom = sdType === 'sample' ? (n - 1) : n;
+        var bigN = BigInt(n);
+        var bigDen = bigN * BigInt(denom); // var = (n*Q - S^2) / (n * denom)
+        var validQs = [];
+        var oddParityHitWithoutParity = false;
+        var sdMinOverall = Infinity;
+        var sdMaxOverall = -Infinity;
+        var bestSdDist = Infinity;
+        var bestSdVal = null;
+        var sdSamplePoints = [];
+
+        validSums.forEach(function (s) {
+          var bigS = BigInt(s);
+          var bigSSq = bigS * bigS;
+          var bounds = sumSquaresBounds(n, s, minVal, maxVal);
+          var minVar = Number(bigN * bounds.qMin - bigSSq) / (n * denom);
+          var maxVar = Number(bigN * bounds.qMax - bigSSq) / (n * denom);
+          var sMinSd = Math.sqrt(Math.max(0, minVar));
+          var sMaxSd = Math.sqrt(Math.max(0, maxVar));
+          if (sMinSd < sdMinOverall) sdMinOverall = sMinSd;
+          if (sMaxSd > sdMaxOverall) sdMaxOverall = sMaxSd;
+
+          // Estimate Q interval around reported SD
+          var sdLo = Math.max(0, ps.numVal - 0.6 / ps.scale);
+          var sdHi = ps.numVal + 0.6 / ps.scale;
+          var qLoNum = Math.floor((sdLo * sdLo * denom) + (s * s / n)) - 3;
+          var qHiNum = Math.ceil((sdHi * sdHi * denom) + (s * s / n)) + 3;
+          var qStart = BigInt(qLoNum) < bounds.qMin ? bounds.qMin : BigInt(qLoNum);
+          var qEnd = BigInt(qHiNum) > bounds.qMax ? bounds.qMax : BigInt(qHiNum);
+
+          // Check all integers in [qStart, qEnd] (plus boundary qMin/qMax for nearest SD)
+          var parityTarget = ((bigS % 2n) + 2n) % 2n;
+          var scanCap = qStart + 4000n;
+          var qLimit = qEnd > scanCap ? scanCap : qEnd;
+          for (var q = qStart; q <= qLimit; q = q + 1n) {
+            var varNum = bigN * q - bigSSq;
+            if (varNum < 0n) continue;
+            var matchesSd = sqrtRationalMatchesTarget(varNum, bigDen, ps, rounding);
+            var qParity = ((q % 2n) + 2n) % 2n;
+            if (qParity === parityTarget) {
+              var sdFloat = Math.sqrt(Number(varNum) / Number(bigDen));
+              var dSd = Math.abs(sdFloat - ps.numVal);
+              if (dSd < bestSdDist) {
+                bestSdDist = dSd;
+                bestSdVal = sdFloat;
+              }
+              if (sdSamplePoints.length < 16) {
+                sdSamplePoints.push({ q: Number(q), sd: sdFloat, matched: matchesSd });
+              }
+              if (matchesSd) {
+                validQs.push({ sum: s, q: Number(q), sd: sdFloat });
+              }
+            } else if (matchesSd) {
+              oddParityHitWithoutParity = true;
+            }
+          }
+          // Also check bounds.qMin and bounds.qMax for nearest SD if target SD is way outside range
+          [bounds.qMin, bounds.qMax].forEach(function (bq) {
+            var vNum = bigN * bq - bigSSq;
+            if (vNum >= 0n) {
+              var sf = Math.sqrt(Number(vNum) / Number(bigDen));
+              var dd = Math.abs(sf - ps.numVal);
+              if (dd < bestSdDist) {
+                bestSdDist = dd;
+                bestSdVal = sf;
+              }
+            }
+          });
+        });
+
+        nearestSdStr = bestSdVal !== null ? bestSdVal.toFixed(ps.dp) : null;
+        grimmerDetail = {
+          sdMinAllowed: sdMinOverall,
+          sdMaxAllowed: sdMaxOverall,
+          validQCount: validQs.length,
+          firstValidQ: validQs.length > 0 ? validQs[0] : null,
+          samplePoints: sdSamplePoints
+        };
+
+        if (ps.numVal > sdMaxOverall + 0.5 / ps.scale + 1e-9 || ps.numVal < sdMinOverall - 0.5 / ps.scale - 1e-9) {
+          grimmerStatus = 'out_of_range';
+          grimmerReason = '标准差 ' + row.sdStr + ' 超出 [' + minVal + ', ' + maxVal + '] 刻度下理论极值区间 [' + sdMinOverall.toFixed(ps.dp) + ', ' + sdMaxOverall.toFixed(ps.dp) + ']';
+        } else if (validQs.length > 0) {
+          grimmerStatus = 'pass';
+          grimmerReason = '存在满足奇偶性与边界的整数平方和 Q=' + validQs[0].q + '（精确 SD=' + validQs[0].sd.toFixed(4) + '）';
+        } else {
+          grimmerStatus = 'fail';
+          parityOnlyFail = oddParityHitWithoutParity;
+          grimmerReason = oddParityHitWithoutParity
+            ? '撞上整数奇偶性约束（Σx² 与 Σx 奇偶必须相同）：忽略奇偶看似可行，但合法奇偶的最近 SD 为 ' + nearestSdStr
+            : '在合法整数平方和网格上无解（最近可行 SD 为 ' + nearestSdStr + '）';
+        }
+      }
+    }
+
+    // Combined row verdict
+    var rowStatus; // 'pass' | 'fail_grim' | 'fail_grimmer' | 'not_applicable'
+    var tone;
+    var badgeText;
+    if (grimStatus === 'fail' || grimStatus === 'out_of_range') {
+      rowStatus = 'fail_grim';
+      tone = 'danger';
+      badgeText = grimStatus === 'out_of_range' ? '均数越界' : 'GRIM 不通过';
+    } else if (grimmerStatus === 'fail' || grimmerStatus === 'out_of_range') {
+      rowStatus = 'fail_grimmer';
+      tone = 'danger';
+      badgeText = grimmerStatus === 'out_of_range' ? 'SD 越界' : 'GRIMMER 不通过';
+    } else if (grimStatus === 'not_applicable') {
+      rowStatus = 'not_applicable';
+      tone = 'muted';
+      badgeText = '颗粒度过密';
+    } else {
+      rowStatus = 'pass';
+      tone = 'safe';
+      badgeText = grimmerStatus === 'pass' ? '均差均通过' : 'GRIM 通过';
+    }
+
+    return {
+      label: row.label,
+      n: n,
+      items: items,
+      effectiveDenom: D,
+      meanStr: row.meanStr,
+      meanDp: pm.dp,
+      sdStr: row.sdStr,
+      grimApplicable: grimApplicable,
+      grimStatus: grimStatus,
+      grimReason: grimReason,
+      validSums: validSums,
+      nearestMeanStr: nearestMeanStr,
+      suggestedN: suggestedN,
+      neighborGrid: neighborGrid,
+      grimmerStatus: grimmerStatus,
+      grimmerReason: grimmerReason,
+      nearestSdStr: nearestSdStr,
+      parityOnlyFail: parityOnlyFail,
+      grimmerDetail: grimmerDetail,
+      rowStatus: rowStatus,
+      tone: tone,
+      badgeText: badgeText
+    };
+  }
+
+  function buildSuggestions(inp, rowResults) {
+    var list = [];
+    for (var i = 0; i < rowResults.length; i++) {
+      var r = rowResults[i];
+      if (r.grimStatus === 'fail' && r.nearestMeanStr) {
+        var patchRows1 = cloneInput(inp).rows;
+        patchRows1[i].meanStr = r.nearestMeanStr;
+        list.push({
+          id: 'fix_mean_' + i,
+          title: '修正「' + r.label + '」均数为最近可行值 ' + r.nearestMeanStr,
+          summary: '原报告 ' + r.meanStr + ' 在 D=' + r.effectiveDenom + ' 下无整数总和对应；改为最近网格点 ' + r.nearestMeanStr + ' 后可通过 GRIM 核验。',
+          patch: { rows: patchRows1 }
+        });
+        if (r.suggestedN !== null) {
+          var patchRowsN = cloneInput(inp).rows;
+          patchRowsN[i].n = r.suggestedN;
+          list.push({
+            id: 'fix_n_' + i,
+            title: '假设「' + r.label + '」实际有效样本量 N=' + r.suggestedN + '（排查漏记缺失值）',
+            summary: '若报告均数 ' + r.meanStr + ' 准确，则可能是剔除缺失值后忘记更新样本量；当 N=' + r.suggestedN + ' 时该均数算术成立。',
+            patch: { rows: patchRowsN }
+          });
+        }
+      } else if ((r.grimmerStatus === 'fail' || r.grimmerStatus === 'out_of_range') && r.nearestSdStr) {
+        var patchRowsSd = cloneInput(inp).rows;
+        patchRowsSd[i].sdStr = r.nearestSdStr;
+        list.push({
+          id: 'fix_sd_' + i,
+          title: '修正「' + r.label + '」标准差为最近可行值 ' + r.nearestSdStr,
+          summary: '在 N=' + r.n + '、均数 ' + r.meanStr + ' 下，' + r.sdStr + ' 无法由合法整数平方和产生；最近合法标准差为 ' + r.nearestSdStr + '。',
+          patch: { rows: patchRowsSd }
+        });
+      }
+      if (list.length >= 4) break;
+    }
+    return list;
+  }
+
+  function analyze(rawInput) {
+    var val = validateInput(rawInput);
+    if (!val.ok) {
+      return { ok: false, errors: val.errors };
+    }
+    var inp = val.input;
+    var rowResults = inp.rows.map(function (r) { return evaluateRow(r, inp); });
+
+    var passCount = 0, failGrimCount = 0, failGrimmerCount = 0, naCount = 0;
+    rowResults.forEach(function (r) {
+      if (r.rowStatus === 'pass') passCount++;
+      else if (r.rowStatus === 'fail_grim') failGrimCount++;
+      else if (r.rowStatus === 'fail_grimmer') failGrimmerCount++;
+      else naCount++;
+    });
+
+    var failTotal = failGrimCount + failGrimmerCount;
+    var overallTone;
+    var overallTitle;
+    if (failTotal > 0) {
+      overallTone = 'danger';
+      overallTitle = '发现 ' + failTotal + ' 项算术不可达（GRIM ' + failGrimCount + ' 项 · GRIMMER ' + failGrimmerCount + ' 项），请核对原始数据或排版';
+    } else if (passCount === 0 && naCount > 0) {
+      overallTone = 'warn';
+      overallTitle = '全部 ' + naCount + ' 项均因颗粒度过密不具 GRIM 判别力（样本量过大或小数位过少）';
+    } else {
+      overallTone = 'safe';
+      overallTitle = '可检项全部通过整数离散核验（通过 ' + passCount + ' 项' + (naCount > 0 ? ('，过密不适用 ' + naCount + ' 项') : '') + '）';
+    }
+
+    var suggestions = buildSuggestions(inp, rowResults);
+
+    return {
+      ok: true,
+      input: inp,
+      rows: rowResults,
+      summary: {
+        total: rowResults.length,
+        passCount: passCount,
+        failGrimCount: failGrimCount,
+        failGrimmerCount: failGrimmerCount,
+        naCount: naCount,
+        overallTone: overallTone,
+        overallTitle: overallTitle
+      },
+      suggestions: suggestions
+    };
+  }
+
+  return {
+    DEFAULT_INPUT: DEFAULT_INPUT,
+    PRESETS: PRESETS,
+    cloneInput: cloneInput,
+    parseDecimalStr: parseDecimalStr,
+    roundRationalBig: roundRationalBig,
+    sumSquaresBounds: sumSquaresBounds,
+    validateInput: validateInput,
+    evaluateRow: evaluateRow,
+    analyze: analyze
+  };
+}));
+
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var Core = window.AppCore;
+  var STORAGE_KEY = 'grim_check_v1_state';
+
+  var state = Core.cloneInput(Core.DEFAULT_INPUT);
+  var selectedIdx = 1; // Default highlight row 2 (GRIM fail) for immediate visual insight
+  var lastUndoSnapshot = null;
+  var lastUndoLabel = '';
+  var lastResult = null;
+
+  var els = {
+    presetBar: document.getElementById('presetBar'),
+    errorBanner: document.getElementById('errorBanner'),
+    errorList: document.getElementById('errorList'),
+    verdictRow: document.getElementById('verdictRow'),
+    verdictTitle: document.getElementById('verdictTitle'),
+    countPills: document.getElementById('countPills'),
+    inpMin: document.getElementById('inpMin'),
+    inpMax: document.getElementById('inpMax'),
+    inpSdType: document.getElementById('inpSdType'),
+    inpRound: document.getElementById('inpRound'),
+    btnAddRow: document.getElementById('btnAddRow'),
+    auditList: document.getElementById('auditList'),
+    microTitle: document.getElementById('microTitle'),
+    microSub: document.getElementById('microSub'),
+    gridSvg: document.getElementById('gridSvg'),
+    microBox: document.getElementById('microBox'),
+    undoBar: document.getElementById('undoBar'),
+    undoText: document.getElementById('undoText'),
+    btnUndo: document.getElementById('btnUndo'),
+    sugList: document.getElementById('sugList'),
+    btnReset: document.getElementById('btnReset'),
+    btnImportJson: document.getElementById('btnImportJson'),
+    fileImport: document.getElementById('fileImport'),
+    btnCsv: document.getElementById('btnCsv'),
+    btnMd: document.getElementById('btnMd'),
+    btnJson: document.getElementById('btnJson'),
+    btnPng: document.getElementById('btnPng'),
+    statusMsg: document.getElementById('statusMsg')
+  };
+
+  function setStatus(m) { els.statusMsg.textContent = m; }
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function saveLocal() {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function loadLocal() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      var parsed = JSON.parse(raw);
+      var chk = Core.validateInput(parsed);
+      if (chk.ok) { state = Core.cloneInput(chk.input); return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  function renderAuditRowsDom() {
+    if (selectedIdx >= state.rows.length) selectedIdx = Math.max(0, state.rows.length - 1);
+    els.auditList.innerHTML = state.rows.map(function (r, idx) {
+      return '<div class="audit-row' + (idx === selectedIdx ? ' selected' : '') + '" data-row-idx="' + idx + '">' +
+        '<div class="audit-inputs">' +
+          '<div class="field"><label>条目名称</label><input type="text" class="row-lbl" data-f="label" maxlength="24" value="' + escHtml(r.label) + '"></div>' +
+          '<div class="field"><label>样本 N</label><input type="number" data-f="n" min="2" max="500" step="1" value="' + r.n + '"></div>' +
+          '<div class="field"><label>题项数</label><input type="number" data-f="items" min="1" max="20" step="1" value="' + r.items + '"></div>' +
+          '<div class="field"><label>报告均数</label><input type="text" data-f="meanStr" value="' + escHtml(r.meanStr) + '"></div>' +
+          '<div class="field"><label>报告 SD (可选)</label><input type="text" data-f="sdStr" placeholder="留空仅测GRIM" value="' + escHtml(r.sdStr) + '"></div>' +
+          '<button type="button" class="btn sm" data-focus-row="' + idx + '">查看网格</button>' +
+          '<button type="button" class="btn sm" data-del-row="' + idx + '"' + (state.rows.length <= 1 ? ' disabled' : '') + '>删</button>' +
+        '</div>' +
+        '<div class="audit-diag">' +
+          '<span class="badge muted" id="rowBadge_' + idx + '">—</span>' +
+          '<span class="diag-text" id="rowDiag_' + idx + '">—</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    els.btnAddRow.disabled = state.rows.length >= 8;
+  }
+
+  function syncInputs() {
+    els.inpMin.value = String(state.minVal);
+    els.inpMax.value = String(state.maxVal);
+    els.inpSdType.value = state.sdType;
+    els.inpRound.value = state.rounding;
+    renderAuditRowsDom();
+  }
+
+  function readRawInputs() {
+    var rowEls = Array.from(els.auditList.querySelectorAll('.audit-row'));
+    var rows = rowEls.map(function (el) {
+      return {
+        label: el.querySelector('[data-f="label"]').value,
+        n: Number(el.querySelector('[data-f="n"]').value),
+        items: Number(el.querySelector('[data-f="items"]').value),
+        meanStr: el.querySelector('[data-f="meanStr"]').value,
+        sdStr: el.querySelector('[data-f="sdStr"]').value
+      };
+    });
+    return {
+      minVal: Number(els.inpMin.value),
+      maxVal: Number(els.inpMax.value),
+      sdType: els.inpSdType.value,
+      rounding: els.inpRound.value,
+      rows: rows
+    };
+  }
+
+  function setExportsEnabled(on) {
+    els.btnCsv.disabled = !on;
+    els.btnMd.disabled = !on;
+    els.btnJson.disabled = !on;
+    els.btnPng.disabled = !on;
+  }
+
+  function renderGridSvg(rowRes) {
+    var W = 540, H = 165;
+    var parts = ['<rect x="0" y="0" width="540" height="165" fill="#fbfaf7"/>'];
+    if (!rowRes) {
+      parts.push('<text x="270" y="88" text-anchor="middle" fill="#a61e2a" font-size="13">参数无效，无法绘制网格刻度</text>');
+      els.gridSvg.innerHTML = parts.join('');
+      return;
+    }
+
+    var pts = rowRes.neighborGrid || [];
+    if (pts.length === 0) {
+      parts.push('<text x="270" y="88" text-anchor="middle" fill="#a61e2a" font-size="13">报告均数 ' + escHtml(rowRes.meanStr) + ' 超出量表刻度，无邻域整数网格点</text>');
+      els.gridSvg.innerHTML = parts.join('');
+      return;
+    }
+
+    var reported = Number(rowRes.meanStr);
+    var minX = Math.min(reported, pts[0].exactMean);
+    var maxX = Math.max(reported, pts[pts.length - 1].exactMean);
+    var padSpan = Math.max(0.02, (maxX - minX) * 0.14);
+    var x0 = minX - padSpan;
+    var x1 = maxX + padSpan;
+    var pL = 32, pR = 508, axisY = 92;
+
+    function sx(v) { return pL + ((v - x0) / (x1 - x0)) * (pR - pL); }
+
+    // Rounding band around reported mean
+    var halfStep = 0.5 / Math.pow(10, rowRes.meanDp);
+    var bL = Math.max(pL, sx(reported - halfStep));
+    var bR = Math.min(pR, sx(reported + halfStep));
+    var bandColor = rowRes.grimStatus === 'fail' ? 'rgba(166,30,42,0.14)' : 'rgba(28,107,72,0.15)';
+    parts.push('<rect x="' + bL.toFixed(1) + '" y="46" width="' + Math.max(2, bR - bL).toFixed(1) + '" height="74" fill="' + bandColor + '" rx="4"/>');
+
+    // Main number line
+    parts.push('<line x1="' + pL + '" y1="' + axisY + '" x2="' + pR + '" y2="' + axisY + '" stroke="#9ca3af" stroke-width="2"/>');
+
+    // Reported mean vertical indicator
+    var rx = sx(reported);
+    var repCol = rowRes.grimStatus === 'fail' ? '#a61e2a' : '#293264';
+    parts.push('<line x1="' + rx.toFixed(1) + '" y1="36" x2="' + rx.toFixed(1) + '" y2="124" stroke="' + repCol + '" stroke-width="2" stroke-dasharray="4,3"/>');
+    parts.push('<text x="' + rx.toFixed(1) + '" y="26" text-anchor="middle" fill="' + repCol + '" font-size="11.5" font-weight="800" font-family="monospace">报告均数 ' + escHtml(rowRes.meanStr) + '</text>');
+
+    // Integer-sum grid ticks
+    pts.forEach(function (pt, i) {
+      var px = sx(pt.exactMean);
+      var col = pt.matched ? '#1c6b48' : '#586074';
+      var r = pt.matched ? 6 : 4.5;
+      parts.push('<circle cx="' + px.toFixed(1) + '" cy="' + axisY + '" r="' + r + '" fill="' + col + '" stroke="#fff" stroke-width="1.5"/>');
+      var topY = (i % 2 === 0) ? 62 : 76;
+      parts.push('<text x="' + px.toFixed(1) + '" y="' + topY + '" text-anchor="middle" fill="' + col + '" font-size="10.5" font-weight="700" font-family="monospace">' + escHtml(pt.roundedStr) + '</text>');
+      parts.push('<text x="' + px.toFixed(1) + '" y="138" text-anchor="middle" fill="#6b7280" font-size="10" font-family="monospace">S=' + pt.sum + '</text>');
+    });
+
+    parts.push('<text x="270" y="156" text-anchor="middle" fill="#586074" font-size="10.5">阴影带为「' + escHtml(rowRes.meanStr) + '」的舍入反区间；圆点为分母 D=' + rowRes.effectiveDenom + ' 下相邻整数和 S/D 精确位置</text>');
+    els.gridSvg.innerHTML = parts.join('');
+  }
+
+  function renderMicroscope(res) {
+    if (!res || !res.ok || !res.rows[selectedIdx]) {
+      renderGridSvg(null);
+      els.microBox.innerHTML = '<p style="margin:0">请先修正输入参数。</p>';
+      return;
+    }
+    var r = res.rows[selectedIdx];
+    els.microTitle.textContent = '放大镜：' + r.label;
+    els.microSub.textContent = 'N=' + r.n + ' · 题项=' + r.items + ' · 有效分母 D=' + r.effectiveDenom;
+    renderGridSvg(r);
+
+    var lines = [];
+    lines.push('<li><strong>GRIM 均数核验</strong>：' + escHtml(r.grimReason) + '</li>');
+    if (r.suggestedN !== null) {
+      lines.push('<li><strong>缺失值反推</strong>：若均数 ' + escHtml(r.meanStr) + ' 准确，最近的可行样本量为 <strong>N=' + r.suggestedN + '</strong>（差 ' + Math.abs(r.suggestedN - r.n) + ' 人）。</li>');
+    }
+    lines.push('<li><strong>GRIMMER 标准差核验</strong>：' + escHtml(r.grimmerReason) + '</li>');
+    if (r.grimmerDetail) {
+      var gd = r.grimmerDetail;
+      lines.push('<li><strong>刻度内离散 SD 极值</strong>：在量表 [' + res.input.minVal + ', ' + res.input.maxVal + '] 上，SD 理论区间为 [' + gd.sdMinAllowed.toFixed(2) + ', ' + gd.sdMaxAllowed.toFixed(2) + ']；' + (gd.validQCount > 0 ? ('共命中 ' + gd.validQCount + ' 个合法奇偶平方和 Q。') : '邻域内无合法奇偶平方和命中。') + '</li>');
+    }
+    els.microBox.innerHTML = '<strong>逐层算术诊断</strong><ul class="micro-lines">' + lines.join('') + '</ul>';
+  }
+
+  function renderError(errors) {
+    lastResult = null;
+    els.errorBanner.classList.add('show');
+    els.errorList.innerHTML = errors.map(function (e) { return '<li>' + escHtml(e) + '</li>'; }).join('');
+    els.verdictRow.className = 'verdict-row danger';
+    els.verdictTitle.textContent = '参数无效，已暂停核验';
+    els.countPills.innerHTML = '';
+    var rowEls = els.auditList.querySelectorAll('.audit-row');
+    for (var i = 0; i < rowEls.length; i++) {
+      var b = document.getElementById('rowBadge_' + i);
+      var d = document.getElementById('rowDiag_' + i);
+      if (b) { b.className = 'badge muted'; b.textContent = '已暂停'; }
+      if (d) { d.textContent = '请先修正标红的输入参数'; }
+    }
+    renderMicroscope(null);
+    els.sugList.innerHTML = '<div class="sug-item"><p>请修正输入参数后查看排查改法。</p></div>';
+    setExportsEnabled(false);
+  }
+
+  function renderResult(res) {
+    lastResult = res;
+    var s = res.summary;
+    els.errorBanner.classList.remove('show');
+    els.errorList.innerHTML = '';
+    setExportsEnabled(true);
+
+    els.verdictRow.className = 'verdict-row ' + s.overallTone;
+    els.verdictTitle.textContent = s.overallTitle;
+    els.countPills.innerHTML =
+      '<span class="cp">通过 ' + s.passCount + '</span>' +
+      '<span class="cp">GRIM 异常 ' + s.failGrimCount + '</span>' +
+      '<span class="cp">GRIMMER 异常 ' + s.failGrimmerCount + '</span>' +
+      '<span class="cp">过密 ' + s.naCount + '</span>';
+
+    res.rows.forEach(function (r, idx) {
+      var b = document.getElementById('rowBadge_' + idx);
+      var d = document.getElementById('rowDiag_' + idx);
+      if (b) { b.className = 'badge ' + r.tone; b.textContent = r.badgeText; }
+      if (d) {
+        var msg = r.grimStatus === 'pass' && r.sdStr ? r.grimmerReason : r.grimReason;
+        d.textContent = msg;
+      }
+      var rowEl = els.auditList.querySelector('.audit-row[data-row-idx="' + idx + '"]');
+      if (rowEl) rowEl.classList.toggle('selected', idx === selectedIdx);
+    });
+
+    renderMicroscope(res);
+
+    if (!res.suggestions || res.suggestions.length === 0) {
+      els.sugList.innerHTML = '<div class="sug-item"><h4>当前清单未发现离散算术冲突</h4><p>所有可检行均通过 GRIM 与 GRIMMER 必要条件检验；可切换上方案例或手动修改某行均数/SD 观察网格响应。</p></div>';
+    } else {
+      els.sugList.innerHTML = res.suggestions.map(function (sg, i) {
+        return '<div class="sug-item"><h4>' + escHtml(sg.title) + '</h4><p>' + escHtml(sg.summary) + '</p>' +
+          '<button type="button" class="btn primary" data-sug-idx="' + i + '">试改验证</button></div>';
+      }).join('');
+    }
+  }
+
+  function recompute(persist) {
+    var raw = readRawInputs();
+    var res = Core.analyze(raw);
+    if (!res.ok) { renderError(res.errors); return; }
+    state = Core.cloneInput(res.input);
+    if (persist !== false) saveLocal();
+    renderResult(res);
+  }
+
+  // Exports
+  function triggerDownload(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  function csvSafe(v) {
+    var s = String(v == null ? '' : v);
+    if (/^[=+@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    var lines = [['条目', '样本N', '题项', '报告均数', '报告SD', 'GRIM结果', 'GRIMMER结果', '最近可行均数', '最近可行SD', '说明'].map(csvSafe).join(',')];
+    lastResult.rows.forEach(function (r) {
+      lines.push([r.label, r.n, r.items, r.meanStr, r.sdStr, r.grimStatus, r.grimmerStatus, r.nearestMeanStr || '', r.nearestSdStr || '', r.grimStatus === 'pass' && r.sdStr ? r.grimmerReason : r.grimReason].map(csvSafe).join(','));
+    });
+    triggerDownload(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'grim-check-audit.csv');
+    setStatus('已导出 CSV（逐行均差核验单）。');
+  }
+
+  function exportMd() {
+    if (!lastResult || !lastResult.ok) return;
+    var inp = lastResult.input;
+    var s = lastResult.summary;
+    var md = [
+      '# 均差核验单 — GRIM / GRIMMER 算术可行性报告',
+      '',
+      '> 提示：算术不通过不构成造假定论，可能源于排版笔误、缺失值未更新 N 或连续测量刻度；默认样例为虚构示例。',
+      '',
+      '- 量表刻度：[' + inp.minVal + ', ' + inp.maxVal + '] · SD 口径：' + (inp.sdType === 'sample' ? '样本 (N−1)' : '总体 (N)') + ' · 舍入：' + inp.rounding,
+      '- **总评**：' + s.overallTitle,
+      '',
+      '| 条目 | N | 题数 | 报告均数 | 报告 SD | 核验结果 | 诊断说明 |',
+      '|---|---|---|---|---|---|---|'
+    ];
+    lastResult.rows.forEach(function (r) {
+      var note = r.grimStatus === 'pass' && r.sdStr ? r.grimmerReason : r.grimReason;
+      md.push('| ' + r.label + ' | ' + r.n + ' | ' + r.items + ' | ' + r.meanStr + ' | ' + (r.sdStr || '—') + ' | ' + r.badgeText + ' | ' + note + ' |');
+    });
+    triggerDownload(new Blob([md.join('\n')], { type: 'text/markdown;charset=utf-8' }), 'grim-check-report.md');
+    setStatus('已导出 Markdown 核验报告。');
+  }
+
+  function exportJson() {
+    if (!lastResult || !lastResult.ok) return;
+    var payload = {
+      app: 'grim-check',
+      version: '1.0.0',
+      exportedAt: new Date().toISOString(),
+      input: lastResult.input,
+      summary: lastResult.summary
+    };
+    triggerDownload(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), 'grim-check-backup.json');
+    setStatus('已导出 JSON 备份。');
+  }
+
+  function wrapText(ctx, text, maxW) {
+    var lines = [], cur = '';
+    for (var i = 0; i < text.length; i++) {
+      var t = cur + text[i];
+      if (ctx.measureText(t).width > maxW && cur.length > 0) { lines.push(cur); cur = text[i]; } else { cur = t; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function exportPng() {
+    if (!lastResult || !lastResult.ok) return;
+    var inp = lastResult.input;
+    var s = lastResult.summary;
+    var W = 1080, H = 1350;
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#f7f6f2';
+    ctx.fillRect(0, 0, W, H);
+
+    // Header
+    ctx.fillStyle = '#293264';
+    ctx.fillRect(0, 0, W, 224);
+    ctx.fillStyle = '#c5cae4';
+    ctx.font = 'bold 24px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('GRIM 均数颗粒度 + GRIMMER 离散方差算术核验', 64, 72);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 54px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('均差核验单', 64, 144);
+    ctx.fillStyle = '#d4d8ee';
+    ctx.font = '22px monospace';
+    ctx.fillText('刻度 [' + inp.minVal + ', ' + inp.maxVal + ']  |  SD: ' + (inp.sdType === 'sample' ? '样本 N-1' : '总体 N') + '  |  共 ' + s.total + ' 行', 64, 192);
+
+    // Summary banner
+    var vBg = s.overallTone === 'danger' ? '#fcebed' : (s.overallTone === 'warn' ? '#fdf2dc' : '#e6f4ed');
+    var vInk = s.overallTone === 'danger' ? '#a61e2a' : (s.overallTone === 'warn' ? '#945c0c' : '#1c6b48');
+    ctx.fillStyle = vBg;
+    ctx.fillRect(64, 254, W - 128, 94);
+    ctx.fillStyle = vInk;
+    ctx.font = 'bold 26px -apple-system, "PingFang SC", sans-serif';
+    wrapText(ctx, s.overallTitle, W - 176).slice(0, 2).forEach(function (ln, idx) {
+      ctx.fillText(ln, 88, 294 + idx * 34);
+    });
+
+    // Rows list (up to 6 rows nicely rendered)
+    var showRows = lastResult.rows.slice(0, 6);
+    showRows.forEach(function (r, idx) {
+      var y = 376 + idx * 136;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(64, y, W - 128, 120);
+      ctx.strokeStyle = '#d8d6ce';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(64, y, W - 128, 120);
+      var barCol = r.tone === 'safe' ? '#1c6b48' : (r.tone === 'danger' ? '#a61e2a' : '#6b7280');
+      ctx.fillStyle = barCol;
+      ctx.fillRect(64, y, 10, 120);
+
+      ctx.fillStyle = '#1a1f2e';
+      ctx.font = 'bold 23px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(r.label.slice(0, 18), 94, y + 38);
+
+      ctx.fillStyle = barCol;
+      ctx.font = 'bold 22px -apple-system, "PingFang SC", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(r.badgeText, W - 88, y + 38);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#293264';
+      ctx.font = 'bold 21px monospace';
+      ctx.fillText('N=' + r.n + (r.items > 1 ? (' ×' + r.items + '题') : '') + '  |  均数 ' + r.meanStr + '  |  SD ' + (r.sdStr || '未填'), 94, y + 74);
+
+      ctx.fillStyle = '#586074';
+      ctx.font = '18px -apple-system, "PingFang SC", sans-serif';
+      var note = r.grimStatus === 'pass' && r.sdStr ? r.grimmerReason : r.grimReason;
+      ctx.fillText(note.slice(0, 56) + (note.length > 56 ? '…' : ''), 94, y + 104);
+    });
+
+    if (lastResult.rows.length > 6) {
+      ctx.fillStyle = '#586074';
+      ctx.font = '19px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText('（卡片展示前 6 行，完整 ' + lastResult.rows.length + ' 行明细请导出 CSV / Markdown）', 64, 1212);
+    }
+
+    // Footer disclaimer
+    ctx.fillStyle = '#586074';
+    ctx.font = '19px -apple-system, "PingFang SC", sans-serif';
+    var foot = '声明：默认样例为虚构数据；算术不通过不等于学术造假定论，可能源于排版笔误、缺失值未更新 N 或连续测量刻度。';
+    wrapText(ctx, foot, W - 128).slice(0, 2).forEach(function (ln, li) {
+      ctx.fillText(ln, 64, 1252 + li * 28);
+    });
+
+    canvas.toBlob(function (blob) {
+      if (!blob) return;
+      triggerDownload(blob, 'grim-check-card.png');
+      setStatus('已导出 1080×1350 核验单 PNG。');
+    }, 'image/png');
+  }
+
+  // Presets
+  Core.PRESETS.forEach(function (p) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-btn';
+    btn.textContent = p.label;
+    btn.title = p.note;
+    btn.addEventListener('click', function () {
+      lastUndoSnapshot = null;
+      els.undoBar.classList.remove('show');
+      state = Core.cloneInput(p.input);
+      selectedIdx = 0;
+      syncInputs();
+      recompute(true);
+      setStatus('已切换案例：' + p.label);
+    });
+    els.presetBar.appendChild(btn);
+  });
+
+  [els.inpMin, els.inpMax, els.inpSdType, els.inpRound].forEach(function (el) {
+    el.addEventListener('input', function () { recompute(true); });
+    el.addEventListener('change', function () { recompute(true); });
+  });
+
+  els.auditList.addEventListener('input', function (ev) {
+    var rowEl = ev.target.closest('.audit-row');
+    if (rowEl) selectedIdx = Number(rowEl.getAttribute('data-row-idx'));
+    recompute(true);
+  });
+  els.auditList.addEventListener('change', function () { recompute(true); });
+  els.auditList.addEventListener('click', function (ev) {
+    var focusBtn = ev.target.closest('button[data-focus-row]');
+    if (focusBtn) {
+      selectedIdx = Number(focusBtn.getAttribute('data-focus-row'));
+      if (lastResult && lastResult.ok) renderResult(lastResult);
+      return;
+    }
+    var delBtn = ev.target.closest('button[data-del-row]');
+    if (delBtn && state.rows.length > 1) {
+      var idx = Number(delBtn.getAttribute('data-del-row'));
+      state.rows.splice(idx, 1);
+      if (selectedIdx >= state.rows.length) selectedIdx = state.rows.length - 1;
+      renderAuditRowsDom();
+      recompute(true);
+      setStatus('已移除 1 行条目并重算。');
+    }
+  });
+
+  els.btnAddRow.addEventListener('click', function () {
+    if (state.rows.length >= 8) return;
+    state.rows.push({ label: '新增条目 ' + (state.rows.length + 1), n: 15, items: 1, meanStr: '4.13', sdStr: '1.06' });
+    selectedIdx = state.rows.length - 1;
+    renderAuditRowsDom();
+    recompute(true);
+    setStatus('已新增 1 行核验条目。');
+  });
+
+  els.sugList.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('button[data-sug-idx]');
+    if (!btn || !lastResult || !lastResult.ok) return;
+    var sug = lastResult.suggestions[Number(btn.getAttribute('data-sug-idx'))];
+    if (!sug || !sug.patch) return;
+    lastUndoSnapshot = Core.cloneInput(state);
+    lastUndoLabel = sug.title;
+    if (sug.patch.rows) state.rows = Core.cloneInput({ rows: sug.patch.rows }).rows;
+    syncInputs();
+    recompute(true);
+    els.undoText.textContent = '已试改：' + lastUndoLabel;
+    els.undoBar.classList.add('show');
+    setStatus('已应用试改并重新核验。');
+  });
+
+  els.btnUndo.addEventListener('click', function () {
+    if (!lastUndoSnapshot) return;
+    state = Core.cloneInput(lastUndoSnapshot);
+    lastUndoSnapshot = null;
+    els.undoBar.classList.remove('show');
+    syncInputs();
+    recompute(true);
+    setStatus('已撤销上次试改，恢复原数据。');
+  });
+
+  els.btnReset.addEventListener('click', function () {
+    lastUndoSnapshot = null;
+    els.undoBar.classList.remove('show');
+    state = Core.cloneInput(Core.DEFAULT_INPUT);
+    selectedIdx = 1;
+    syncInputs();
+    recompute(true);
+    setStatus('已恢复默认虚构检验单。');
+  });
+
+  els.btnImportJson.addEventListener('click', function () {
+    els.fileImport.value = '';
+    els.fileImport.click();
+  });
+
+  els.fileImport.addEventListener('change', function () {
+    var f = els.fileImport.files && els.fileImport.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = JSON.parse(String(reader.result || ''));
+        var cand = parsed && parsed.input ? parsed.input : parsed;
+        var chk = Core.validateInput(cand);
+        if (!chk.ok) {
+          setStatus('导入失败：JSON 参数无效（' + chk.errors[0] + '），已保留当前清单。');
+          return;
+        }
+        state = Core.cloneInput(chk.input);
+        selectedIdx = 0;
+        lastUndoSnapshot = null;
+        els.undoBar.classList.remove('show');
+        syncInputs();
+        recompute(true);
+        setStatus('已导入 JSON 备份并重新核验。');
+      } catch (e) {
+        setStatus('导入失败：文件不是合法的 JSON 格式，已保留当前清单。');
+      }
+    };
+    reader.readAsText(f, 'utf-8');
+  });
+
+  els.btnCsv.addEventListener('click', exportCsv);
+  els.btnMd.addEventListener('click', exportMd);
+  els.btnJson.addEventListener('click', exportJson);
+  els.btnPng.addEventListener('click', exportPng);
+
+  var restored = loadLocal();
+  syncInputs();
+  recompute(false);
+  setStatus(restored ? '已从本机浏览器恢复上次保存的均差核验单。' : '当前加载默认虚构 7 点量表示例（4 行典型对照）。');
+})();
+
+</script>
+</body>
+</html>
